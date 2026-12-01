@@ -35,9 +35,27 @@ class FourBitAdderTester extends AnyFlatSpec with ChiselScalatestTester {
         
       /*
        * TODO: Insert your test cases
-       */  
-        
-      
+       */
+      for(a <- 0 to 15){
+        for(b <- 0 to 15){
+
+          val result = a + b
+
+          dut.io.a.poke(a.U)        // input a is set to value a
+          dut.io.b.poke(b.U)        // input b is set to value b
+
+            /*
+            if the result is less than or equal to 15
+            there won't be any overflow so carry out output will be zero
+             */
+            if(result<=15){
+              dut.io.s.expect(result.U)        // see if output s matches result
+            }else{
+              dut.io.s.expect((result & 15).U)        // see if output s matches 4 bits of result
+              dut.io.co.expect((result >> 4).U)        // to check overflow
+            }
+        }
+      }
     } 
   }
 }

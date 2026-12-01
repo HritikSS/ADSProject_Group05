@@ -20,15 +20,25 @@ class HalfAdderTester extends AnyFlatSpec with ChiselScalatestTester {
   "HalfAdder" should "work" in {
     test(new HalfAdder).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
 
-          /*dut.io.a.poke(...)
-           *dut.io.b.poke(...)
-           *dut.io.ci.poke(...)
-           *dut.io.s.expect(...)
-           *dut.io.co.expect(...)
-           *...
-           *TODO: Insert your test cases
-           */
+           dut.io.a.poke(false.B)
+           dut.io.b.poke(false.B)
+           dut.io.s.expect(false.B)
+           dut.io.co.expect(false.B)
 
+           dut.io.a.poke(false.B)
+           dut.io.b.poke(true.B)
+           dut.io.s.expect(true.B)
+           dut.io.co.expect(false.B)
+
+           dut.io.a.poke(true.B)
+           dut.io.b.poke(false.B)
+           dut.io.s.expect(true.B)
+           dut.io.co.expect(false.B)
+
+           dut.io.a.poke(true.B)
+           dut.io.b.poke(true.B)
+           dut.io.s.expect(false.B)
+           dut.io.co.expect(true.B)
         }
     } 
 }

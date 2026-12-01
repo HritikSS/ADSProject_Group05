@@ -21,14 +21,14 @@ import chisel3.util._
 class HalfAdder extends Module{
   
   val io = IO(new Bundle {
-    /* 
-     * TODO: Define IO ports of a half adder as presented in the lecture
-     */
+    val a = Input(UInt(1.W))
+    val b = Input(UInt(1.W))
+    val s = Output(UInt(1.W))
+    val co = Output(UInt(1.W))
     })
 
-  /* 
-   * TODO: Describe output behaviour based on the input values
-   */
+  io.s := io.a ^ io.b
+  io.co := io.a & io.b
 
 }
 
@@ -46,20 +46,24 @@ class HalfAdder extends Module{
 class FullAdder extends Module{
 
   val io = IO(new Bundle {
-    /* 
-     * TODO: Define IO ports of a half adder as presented in the lecture
-     */
+    val a = Input(UInt(1.W))
+    val b = Input(UInt(1.W))
+    val ci = Input(UInt(1.W))
+
+    val s = Output(UInt(1.W))
+    val co = Output(UInt(1.W))
     })
 
+  val halfAdder1 = Module(new HalfAdder)
+  halfAdder1.io.a := io.a
+  halfAdder1.io.b := io.b
 
-  /* 
-   * TODO: Instanciate the two half adders you want to use based on your HalfAdder class
-   */
+  val halfAdder2 = Module(new HalfAdder)
+  halfAdder2.io.a := halfAdder1.io.s
+  halfAdder2.io.b := io.ci
 
-
-  /* 
-   * TODO: Describe output behaviour based on the input values and the internal signals
-   */
+  io.s := halfAdder2.io.s
+  io.co := halfAdder2.io.co | halfAdder1.io.co
 
 }
 
@@ -79,14 +83,41 @@ class FourBitAdder extends Module{
     /* 
      * TODO: Define IO ports of a 4-bit ripple-carry-adder as presented in the lecture
      */
+    val a = Input(UInt(4.W))
+    val b = Input(UInt(4.W))
+    val s = Output(UInt(4.W))
+    val co = Output(UInt(1.W))
     })
 
   /* 
    * TODO: Instanciate the full adders and one half adderbased on the previously defined classes
    */
+  //First Half Adder
+  val ha = Module(new HalfAdder)
+  ha.io.a := io.a(0)
+  ha.io.b := io.b(0)
 
+  //Full-Adder - 1
+  val fa1 = Module(new FullAdder)
+  fa1.io.a := io.a(1)
+  fa1.io.b := io.b(1)
+  fa1.io.ci := ha.io.co
+
+  //Full-Adder - 2
+  val fa2 = Module(new FullAdder)
+  fa2.io.a := io.a(2)
+  fa2.io.b := io.b(2)
+  fa2.io.ci := fa1.io.co
+
+  //Full-Adder - 2
+  val fa3 = Module(new FullAdder)
+  fa3.io.a := io.a(3)
+  fa3.io.b := io.b(3)
+  fa3.io.ci := fa2.io.co
 
   /* 
    * TODO: Describe output behaviour based on the input values and the internal 
    */
+  io.s := Cat(fa3.io.s,fa2.io.s,fa1.io.s,ha.io.s)
+  io.co := fa3.io.co
 }
