@@ -156,12 +156,13 @@ class ReadSerial extends Module{
   shiftRegister.io.rxd := io.rxd
   shiftRegister.io.enable := controller.io.shiftEnable
 
+  /*
+   * TODO: Describe output behaviour based on the input values and the internal signals
+   */
   // External outputs
   io.data := shiftRegister.io.data
   io.valid := controller.io.valid
   // global I/O
-  /*
-   * TODO: Describe output behaviour based on the input values and the internal signals
-   */
+
 
 }
