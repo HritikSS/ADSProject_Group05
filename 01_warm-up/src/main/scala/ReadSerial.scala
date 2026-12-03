@@ -15,40 +15,84 @@ class Controller extends Module{
 
   val io = IO(new Bundle {
     //TODO: Define IO ports of a the component as stated in the documentation
-      val rxd = Input(Bool())
-      val counterDone = Input(Bool())
+    val rxd = Input(Bool())
+    val reset = Input(Bool())
 
-      val clearCounter = Output(Bool())
-      val incrementCounter = Output(Bool())
-      val shiftEnable = Output(Bool())
-      val valid = Output(Bool())
+    val count = Input(UInt(4.W))
+
+    val counterEnable = Output(Bool())
+    val counterClear = Output(Bool())
+    val shiftEnable = Output(Bool())
+    val valid = Output(Bool())
     })
 
   // internal variables
   // TODO: Define internal variables (registers and/or wires), if needed
 
-    val idle :: receiving :: done :: Nil = Enum(3) //finite state defination
-    val state = RegInit(idle) //current state or variable which always remembers which state we are in
+  val idle :: receiving :: done :: Nil = Enum(3) //finite state definition
+  val state = RegInit(idle) //current state or variable which always remembers which state we are in
 
-  // state machine
-  // TODO: Describe functionality if the controller as a state machine
-    when(state === idle) {
-      when(!io.rxd) {
-        state := receiving
+  // Default control signals
+  io.counterEnable := false.B
+  io.counterClear := false.B
+  io.shiftEnable := false.B
+  io.valid := false.B
+
+  // Reset handling
+  when(io.reset) {
+    state := idle
+    io.counterEnable := false.B
+    io.counterClear := true.B
+    io.shiftEnable := false.B
+    io.valid := false.B
+  }.otherwise {
+
+    switch(state) {
+
+      // --------------------------------
+      // IDLE: Wait for start bit
+      // --------------------------------
+      is(idle) {
+
+        io.counterClear := true.B
+
+        when(!io.rxd) {
+          state := receiving
+        }
       }
-    }.elsewhen(state === receiving) {
-      when(io.counterDone) {
-        state := done // the 8th bit is shifted in during this same cycle, so valid comes right after it
+
+      // --------------------------------
+      // RECEIVING: Collect 8 data bits
+      // --------------------------------
+      is(receiving) {
+
+        io.counterEnable := true.B
+        io.shiftEnable := true.B
+
+        // Counter is 7 before the eighth bit
+        when(io.count === 7.U) {
+          state := done
+        }
       }
-    }.elsewhen(state === done) {
-      // a new transmission may follow immediately: if rxd is 0 here, it is the next start bit
-      state := Mux(!io.rxd, receiving, idle)
+
+      // --------------------------------
+      // DONE: Byte received
+      // --------------------------------
+      is(done) {
+
+        io.counterClear := true.B
+        io.valid := true.B
+
+        // Check for an immediately following start bit
+        when(!io.rxd) {
+          state := receiving
+        }.otherwise {
+          state := idle
+        }
+      }
     }
-  // Control outputs
-  io.clearCounter := (state === idle || state === done) && !io.rxd // start bit seen (also right after a byte)
-  io.incrementCounter := state === receiving
-  io.shiftEnable := state === receiving
-  io.valid := state === done
+  }
+
 
 }
 
@@ -58,22 +102,21 @@ class Controller extends Module{
 */
 class Counter extends Module {
   val io = IO(new Bundle {
-    val clear     = Input(Bool()) //reset counter to zero
-    val increment = Input(Bool()) //increase the counter by one.
-    val done      = Output(Bool()) //tells the Controller that the 8th bit is being received in this cycle.
+    val enable = Input(Bool())
+    val clear  = Input(Bool())
+    val count  = Output(UInt(4.W))
   })
 
-  val count = RegInit(0.U(4.W)) //counts 0..8, so we need 4 bits (8 is binary 1000)
+  val counter = RegInit(0.U(4.W)) //counts 0..8, so we need 4 bits (8 is binary 1000)
 
   when(io.clear) {
-    count := 0.U
-  }.elsewhen(io.increment) {
-    count := count + 1.U //adds one to the current counter value on the next clock.
+    counter := 0.U
+  }.elsewhen(io.enable) {
+    counter := counter + 1.U //adds one to the current counter value on the next clock.
   }
 
-  // count = 7 means 7 bits are already stored and the 8th (last) bit is on rxd right now.
-  // Signalling here (instead of at 8) lets valid go high in the cycle right after the last bit.
-  io.done := count === 7.U
+  // Connect internal counter to output
+  io.count := counter
 }
 
 /** shift register class */
@@ -127,9 +170,10 @@ class ReadSerial extends Module{
     /*
      * TODO: Define IO ports of a the component as stated in the documentation
      */
-      val rxd = Input(Bool())
-      val data = Output(UInt(8.W))
-      val valid = Output(Bool())
+    val rxd = Input(Bool())
+    val reset = Input(Bool())
+    val data = Output(UInt(8.W))
+    val valid = Output(Bool())
     })
 
 
@@ -137,20 +181,22 @@ class ReadSerial extends Module{
   /*
    * TODO: Instanciate the modules that you need
    */
-  val controller = Module(new Controller)
   val counter = Module(new Counter)
   val shiftRegister = Module(new ShiftRegister)
+  val controller = Module(new Controller)
   // connections between modules
   /*
    * TODO: connect the signals between the modules
    */
+  controller.io.rxd := io.rxd
+  controller.io.reset := io.reset
+
   // Counter connections
-  counter.io.clear := controller.io.clearCounter
-  counter.io.increment := controller.io.incrementCounter
+  controller.io.count := counter.io.count
 
   // Controller connections
-  controller.io.counterDone := counter.io.done
-  controller.io.rxd := io.rxd
+  counter.io.enable := controller.io.counterEnable
+  counter.io.clear := controller.io.counterClear
 
   // ShiftRegister connections
   shiftRegister.io.rxd := io.rxd
@@ -162,7 +208,6 @@ class ReadSerial extends Module{
   // External outputs
   io.data := shiftRegister.io.data
   io.valid := controller.io.valid
-  // global I/O
 
 
 }

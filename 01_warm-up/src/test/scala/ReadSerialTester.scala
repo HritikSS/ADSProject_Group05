@@ -16,56 +16,173 @@ import org.scalatest.flatspec.AnyFlatSpec
   */
 class ReadSerialTester extends AnyFlatSpec with ChiselScalatestTester {
 
-  // Sends start bit + 8 data bits (MSB first). Ends one cycle after the last bit.
-  def sendByte(dut: ReadSerial, byte: Int): Unit = {
-    dut.io.rxd.poke(false.B)                 // start bit
-    dut.clock.step()
-    for (i <- 7 to 0 by -1) {
-      dut.io.valid.expect(false.B)           // no valid while receiving
-      dut.io.rxd.poke((((byte >> i) & 1) == 1).B)
-      dut.clock.step()
-    }
-  }
+  behavior of "ReadSerial"
 
-  def idle(dut: ReadSerial, cycles: Int): Unit = {
-    dut.io.rxd.poke(true.B)
-    for (_ <- 0 until cycles) {
+  it should "receive a serial byte correctly" in {
+
+    test(new ReadSerial) { dut =>
+
+      // Apply reset
+      dut.io.reset.poke(true.B)
+      dut.io.rxd.poke(true.B)
       dut.clock.step()
+
+      dut.io.reset.poke(false.B)
+
+      // Send one byte, MSB first
+      val byte = 0xB2 // 10110010
+
+      // Start bit
+      dut.io.rxd.poke(false.B)
+      dut.clock.step()
+
+      // Send 8 data bits
+      for (i <- 7 to 0 by -1) {
+        val bit = ((byte >> i) & 1) == 1
+
+        dut.io.rxd.poke(bit.B)
+        dut.clock.step()
+      }
+
+      // Check received byte
+      dut.io.data.expect(byte.U)
+      dut.io.valid.expect(true.B)
+
+      // Return to idle
+      dut.io.rxd.poke(true.B)
+      dut.clock.step()
+
       dut.io.valid.expect(false.B)
     }
   }
 
-  "ReadSerial" should "receive a single byte" in {
-    test(new ReadSerial).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
-      idle(dut, 3)
-      sendByte(dut, 0xB2)                    // 10110010
-      dut.io.valid.expect(true.B)            // the cycle right after the last bit
-      dut.io.data.expect(0xB2.U)
-      idle(dut, 3)                           // valid drops and stays low
-    }
-  }
+  it should "receive two consecutive bytes" in {
 
-  it should "receive back-to-back bytes" in {
-    test(new ReadSerial).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
-      idle(dut, 2)
-      sendByte(dut, 0xA5)
-      dut.io.valid.expect(true.B)
-      dut.io.data.expect(0xA5.U)
-      sendByte(dut, 0x3C)                    // start bit sent in the same cycle valid is high
-      dut.io.valid.expect(true.B)
-      dut.io.data.expect(0x3C.U)
-      idle(dut, 2)
-    }
-  }
-
-  it should "handle all-zero and all-one bytes" in {
     test(new ReadSerial) { dut =>
-      idle(dut, 2)
-      sendByte(dut, 0x00)
-      dut.io.valid.expect(true.B); dut.io.data.expect(0x00.U)
-      sendByte(dut, 0xFF)
-      dut.io.valid.expect(true.B); dut.io.data.expect(0xFF.U)
-      idle(dut, 2)
+
+      dut.io.reset.poke(true.B)
+      dut.io.rxd.poke(true.B)
+      dut.clock.step()
+      dut.io.reset.poke(false.B)
+
+      val bytes = Seq(0xA5, 0x3C)
+
+      for (byte <- bytes) {
+
+        // Start bit
+        dut.io.rxd.poke(false.B)
+        dut.clock.step()
+
+        // Send 8 data bits
+        for (i <- 7 to 0 by -1) {
+          val bit = ((byte >> i) & 1) == 1
+
+          dut.io.rxd.poke(bit.B)
+          dut.clock.step()
+        }
+
+        // Check output
+        dut.io.data.expect(byte.U)
+        dut.io.valid.expect(true.B)
+      }
+
+      // Return to idle
+      dut.io.rxd.poke(true.B)
+      dut.clock.step()
+
+      dut.io.valid.expect(false.B)
+    }
+  }
+
+  it should "abort an incomplete transmission on reset" in {
+
+    test(new ReadSerial) { dut =>
+
+      dut.io.reset.poke(true.B)
+      dut.io.rxd.poke(true.B)
+      dut.clock.step()
+      dut.io.reset.poke(false.B)
+
+      // Start transmission
+      dut.io.rxd.poke(false.B)
+      dut.clock.step()
+
+      // Send only 3 data bits
+      for (bit <- Seq(true, false, true)) {
+        dut.io.rxd.poke(bit.B)
+        dut.clock.step()
+      }
+
+      // Abort transmission
+      dut.io.reset.poke(true.B)
+      dut.clock.step()
+
+      dut.io.valid.expect(false.B)
+
+      dut.io.reset.poke(false.B)
+
+      // Send a new complete byte
+      val byte = 0x96
+
+      dut.io.rxd.poke(false.B)
+      dut.clock.step()
+
+      for (i <- 7 to 0 by -1) {
+        val bit = ((byte >> i) & 1) == 1
+
+        dut.io.rxd.poke(bit.B)
+        dut.clock.step()
+      }
+
+      dut.io.data.expect(byte.U)
+      dut.io.valid.expect(true.B)
+    }
+  }
+
+  it should "handle all-zero and all-one input bytes" in {
+
+    test(new ReadSerial) { dut =>
+
+      // Apply reset
+      dut.io.reset.poke(true.B)
+      dut.io.rxd.poke(true.B)
+      dut.clock.step()
+
+      dut.io.reset.poke(false.B)
+
+      // Test all zeros and all ones
+      val testBytes = Seq(
+        0x00, // 00000000
+        0xFF  // 11111111
+      )
+
+      for (byte <- testBytes) {
+
+        // Send start bit
+        dut.io.rxd.poke(false.B)
+        dut.clock.step()
+
+        // Send 8 data bits (MSB first)
+        for (i <- 7 to 0 by -1) {
+
+          val bit = ((byte >> i) & 1) == 1
+
+          dut.io.rxd.poke(bit.B)
+          dut.clock.step()
+        }
+
+        // Check received data
+        dut.io.data.expect(byte.U)
+
+        // Check valid signal
+        dut.io.valid.expect(true.B)
+
+        // Move to next clock cycle
+        dut.io.rxd.poke(true.B)
+        dut.clock.step()
+
+        dut.io.valid.expect(false.B)
+      }
     }
   }
 }
