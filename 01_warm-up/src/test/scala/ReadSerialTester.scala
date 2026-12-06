@@ -23,11 +23,11 @@ class ReadSerialTester extends AnyFlatSpec with ChiselScalatestTester {
     test(new ReadSerial) { dut =>
 
       // Apply reset
-      dut.io.reset.poke(true.B)
+      dut.io.reset_n.poke(true.B)
       dut.io.rxd.poke(true.B)
       dut.clock.step()
 
-      dut.io.reset.poke(false.B)
+      dut.io.reset_n.poke(false.B)
 
       // Send one byte, MSB first
       val byte = 0xB2 // 10110010
@@ -60,10 +60,10 @@ class ReadSerialTester extends AnyFlatSpec with ChiselScalatestTester {
 
     test(new ReadSerial) { dut =>
 
-      dut.io.reset.poke(true.B)
+      dut.io.reset_n.poke(true.B)
       dut.io.rxd.poke(true.B)
       dut.clock.step()
-      dut.io.reset.poke(false.B)
+      dut.io.reset_n.poke(false.B)
 
       val bytes = Seq(0xA5, 0x3C)
 
@@ -98,10 +98,10 @@ class ReadSerialTester extends AnyFlatSpec with ChiselScalatestTester {
 
     test(new ReadSerial) { dut =>
 
-      dut.io.reset.poke(true.B)
+      dut.io.reset_n.poke(true.B)
       dut.io.rxd.poke(true.B)
       dut.clock.step()
-      dut.io.reset.poke(false.B)
+      dut.io.reset_n.poke(false.B)
 
       // Start transmission
       dut.io.rxd.poke(false.B)
@@ -114,12 +114,12 @@ class ReadSerialTester extends AnyFlatSpec with ChiselScalatestTester {
       }
 
       // Abort transmission
-      dut.io.reset.poke(true.B)
+      dut.io.reset_n.poke(true.B)
       dut.clock.step()
 
       dut.io.valid.expect(false.B)
 
-      dut.io.reset.poke(false.B)
+      dut.io.reset_n.poke(false.B)
 
       // Send a new complete byte
       val byte = 0x96
@@ -144,11 +144,11 @@ class ReadSerialTester extends AnyFlatSpec with ChiselScalatestTester {
     test(new ReadSerial) { dut =>
 
       // Apply reset
-      dut.io.reset.poke(true.B)
+      dut.io.reset_n.poke(true.B)
       dut.io.rxd.poke(true.B)
       dut.clock.step()
 
-      dut.io.reset.poke(false.B)
+      dut.io.reset_n.poke(false.B)
 
       // Test all zeros and all ones
       val testBytes = Seq(
