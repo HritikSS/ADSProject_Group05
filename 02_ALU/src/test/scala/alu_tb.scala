@@ -50,22 +50,22 @@ class ALUAddTest extends AnyFlatSpec with ChiselScalatestTester {
       // 4294967295 + 1 = 0 (modulo 2^32)
       dut.io.operandA.poke("hFFFFFFFF".U)
       dut.io.operandB.poke(1.U)
-      dut.io.operation.poke(ALUOp.ADD)
       dut.io.aluResult.expect(0.U)
+      dut.clock.step(1)
 
       // Test 3: Signed maximum + 1
       // 2147483647 + 1 = 2147483648
       dut.io.operandA.poke("h7FFFFFFF".U)
       dut.io.operandB.poke(1.U)
-      dut.io.operation.poke(ALUOp.ADD)
       dut.io.aluResult.expect("h80000000".U)
+      dut.clock.step(1)
 
       // Test 4: Two maximum unsigned values
       // 4294967295 + 4294967295 = 4294967294 (modulo 2^32)
       dut.io.operandA.poke("hFFFFFFFF".U)
       dut.io.operandB.poke("hFFFFFFFF".U)
-      dut.io.operation.poke(ALUOp.ADD)
       dut.io.aluResult.expect("hFFFFFFFE".U)
+      dut.clock.step(1)
     }
   }
 }
@@ -75,7 +75,7 @@ class ALUAddTest extends AnyFlatSpec with ChiselScalatestTester {
 //---------------------------------------------------
 
 class ALUSubTest extends AnyFlatSpec with ChiselScalatestTester {
-  "ALU_Add_Tester" should "test ADD operation" in {
+  "ALU_Sub_Tester" should "test SUB operation" in {
     test(new ALU).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
       dut.clock.setTimeout(0)
 
@@ -99,13 +99,13 @@ class ALUSubTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.aluResult.expect(10.U)
       dut.clock.step(1)
 
-      // Subtract 1 from zero 0-1=4294967295
+      // Subtract 1 from zero; 0-1=4294967295
       dut.io.operandA.poke(0.U)
       dut.io.operandB.poke(1.U)
       dut.io.aluResult.expect("hFFFFFFFF".U)
       dut.clock.step(1)
 
-      // Signed Boundry 2147483648(Min)-1=2147483647(Max)
+      // Signed Boundary 2147483648(Min)-1=2147483647(Max)
       dut.io.operandA.poke("h80000000".U)
       dut.io.operandB.poke(1.U)
       dut.io.aluResult.expect("h7FFFFFFF".U)
@@ -448,7 +448,7 @@ class ALUSltuTest extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.aluResult.expect(1.U)
       dut.clock.step(1)
 
-      // random test case
+      // Random Test
       dut.io.operandA.poke("h80000000".U)
       dut.io.operandB.poke("h7FFFFFFF".U)
       dut.io.aluResult.expect(0.U)
