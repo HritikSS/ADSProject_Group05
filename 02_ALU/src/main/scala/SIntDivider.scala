@@ -43,8 +43,8 @@ class SignCalc extends Module {
     val r_sign = Output(Bool())
   })
 
-  io.q_sign := io.a(15) | io.b(15)
-  io.r_sign := io.b(15)
+  io.q_sign := io.a(15) ^ io.b(15)  // FIX 1: was |  (quotient negative only if exactly one operand is negative)
+  io.r_sign := io.a(15)             // FIX 2: was io.b(15)  (remainder takes the sign of the dividend)
 }
 
 class ToUnsigned extends Module {
@@ -54,7 +54,7 @@ class ToUnsigned extends Module {
   })
 
   when(io.valueIn(15)) {
-    io.valueOut := (~io.valueIn).asUInt
+    io.valueOut := (~io.valueIn).asUInt + 1.U  // FIX 3: was missing + 1 (two's complement = invert and add 1)
   }.otherwise {
     io.valueOut := io.valueIn.asUInt
   }
@@ -67,7 +67,7 @@ class ToSigned extends Module {
     val valueOut = Output(SInt(16.W))
   })
 
-  when(!io.sign) {
+  when(io.sign) {  // FIX 4: was !io.sign  (negate when the result should be negative)
     io.valueOut := (~io.valueIn + 1.U).asSInt
   }.otherwise {
     io.valueOut := io.valueIn.asSInt

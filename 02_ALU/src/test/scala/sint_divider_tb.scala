@@ -37,7 +37,7 @@ class SIntDividerTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "DivisorRegister" should "load the upper half" in {
-    test(new DivisorRegister) { dut =>
+    test(new DivisorRegister).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
       dut.io.load.poke(true.B)
       dut.io.dataLoad.poke("h1234".U)
       dut.clock.step()
@@ -46,7 +46,7 @@ class SIntDividerTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "QuotientRegister" should "retain the top bit" in {
-    test(new QuotientRegister) { dut =>
+    test(new QuotientRegister).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
       dut.io.dataIn.poke(true.B)
       dut.clock.step()
       dut.io.dataIn.poke(false.B)
@@ -56,7 +56,7 @@ class SIntDividerTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "RemainderRegister" should "write the selected value" in {
-    test(new RemainderRegister) { dut =>
+    test(new RemainderRegister).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
       dut.io.write.poke(true.B)
       dut.io.dataWrite.poke(123.U)
       dut.io.dataIn.poke(456.U)
@@ -66,7 +66,7 @@ class SIntDividerTest extends AnyFlatSpec with ChiselScalatestTester {
   }
 
   "Controller" should "assert valid after 18 cycles" in {
-    test(new Controller) { dut =>
+    test(new Controller).withAnnotations(Seq(WriteVcdAnnotation)) { dut =>
       dut.io.a.poke(0.U)
       dut.io.b.poke(1.U)
       dut.io.rst.poke(true.B)
